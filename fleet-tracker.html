@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fleet Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════
+   CONFIG BANNER
+══════════════════════════════════════ */
+#configBanner{position:fixed;inset:0;background:#0d0f14;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:20px;padding:24px;}
+.cfg-box{background:#141720;border:1px solid #252a3a;border-radius:10px;padding:32px 36px;width:480px;max-width:95vw;}
+.cfg-logo{font-family:'Share Tech Mono',monospace;font-size:22px;color:#f5a623;text-align:center;letter-spacing:3px;margin-bottom:4px;}
+.cfg-sub{font-size:11px;color:#4a5568;text-align:center;margin-bottom:24px;font-family:'IBM Plex Mono',monospace;}
+.cfg-step{background:#1c2030;border-radius:6px;padding:14px;margin-bottom:12px;font-size:12px;color:#8892a4;line-height:1.8;}
+.cfg-step strong{color:#f5a623;display:block;margin-bottom:4px;font-size:11px;letter-spacing:1px;text-transform:uppercase;}
+.cfg-step code{background:#252a3a;padding:2px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;color:#3b82f6;font-size:11px;}
+.cfg-fg{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+.cfg-fg label{font-size:10px;color:#8892a4;text-transform:uppercase;letter-spacing:1px;font-family:'IBM Plex Mono',monospace;}
+.cfg-fg input{background:#1c2030;border:1px solid #252a3a;border-radius:5px;padding:9px 12px;color:#e2e8f0;font-size:12px;outline:none;font-family:'IBM Plex Mono',monospace;transition:border-color .15s;}
+.cfg-fg input:focus{border-color:#3b82f6;}
+.cfg-btn{width:100%;padding:11px;background:#f5a623;border:none;border-radius:5px;color:#000;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;margin-top:6px;}
+.cfg-btn:hover{background:#e09420;}
+.cfg-err{color:#ef4444;font-size:11px;text-align:center;margin-top:8px;display:none;}
+
+/* ══════════════════════════════════════
+   BASE
+══════════════════════════════════════ */
+:root{--bg:#0d0f14;--sf:#141720;--sf2:#1c2030;--sf3:#222640;--bd:#252a3a;--ac:#f5a623;--ac2:#3b82f6;--ac3:#10b981;--rd:#ef4444;--pu:#a855f7;--tx:#e2e8f0;--tx2:#8892a4;--tx3:#4a5568;--hh:54px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'IBM Plex Sans Thai','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;font-size:14px;}
+
+/* ══════════════════════════════════════
+   LOGIN
+══════════════════════════════════════ */
+#loginScreen{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:500;flex-direction:column;gap:16px;}
+.login-box{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:36px 32px;width:360px;max-width:95vw;animation:fadeUp .3s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.login-logo{font-family:'Share Tech Mono',monospace;font-size:22px;color:var(--ac);text-align:center;letter-spacing:3px;margin-bottom:2px;}
+.login-sub{font-size:11px;color:var(--tx3);text-align:center;margin-bottom:26px;font-family:'IBM Plex Mono',monospace;}
+.login-err{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);border-radius:5px;padding:8px 12px;font-size:12px;color:var(--rd);margin-bottom:14px;display:none;}
+.lf{display:flex;flex-direction:column;gap:5px;margin-bottom:13px;}
+.lf label{font-size:10px;color:var(--tx2);letter-spacing:.8px;text-transform:uppercase;font-family:'IBM Plex Mono',monospace;}
+.lf input{background:var(--sf2);border:1px solid var(--bd);border-radius:5px;padding:10px 12px;color:var(--tx);font-size:13px;outline:none;transition:border-color .15s;font-family:inherit;}
+.lf input:focus{border-color:var(--ac2);}
+.login-btn{width:100%;padding:11px;background:var(--ac);border:none;border-radius:5px;color:#000;font-weight:700;font-size:14px;cursor:pointer;transition:background .15s;font-family:inherit;}
+.login-btn:hover{background:#e09420;}
+.login-btn:disabled{opacity:.5;cursor:not-allowed;}
+.login-info{background:var(--sf2);border:1px solid var(--bd);border-radius:6px;padding:10px 14px;font-size:11px;color:var(--tx2);line-height:1.8;font-family:'IBM Plex Mono',monospace;}
+.login-info b{color:var(--ac);}
+
+/* ══════════════════════════════════════
+   APP
+══════════════════════════════════════ */
+#app{display:none;}
+header{height:var(--hh);background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 14px;gap:10px;position:sticky;top:0;z-index:200;}
+.logo{font-family:'Share Tech Mono',monospace;font-size:15px;color:var(--ac);letter-spacing:2px;white-space:nowrap;}
+.sep{flex:1;}
+.lang-toggle{display:flex;background:var(--sf2);border:1px solid var(--bd);border-radius:20px;padding:2px;gap:1px;}
+.lang-btn{padding:3px 9px;border-radius:14px;border:none;cursor:pointer;font-size:11px;font-weight:600;background:none;color:var(--tx2);transition:all .2s;font-family:inherit;}
+.lang-btn.active{background:var(--ac);color:#000;}
+.month-nav{display:flex;align-items:center;gap:5px;}
+.mn-btn{background:var(--sf2);border:1px solid var(--bd);color:var(--tx);width:25px;height:25px;border-radius:4px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:background .15s;}
+.mn-btn:hover{background:var(--bd);}
+.month-lbl{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ac);min-width:108px;text-align:center;}
+.user-chip{display:flex;align-items:center;gap:7px;background:var(--sf2);border:1px solid var(--bd);border-radius:20px;padding:3px 12px 3px 3px;cursor:pointer;transition:border-color .15s;position:relative;}
+.user-chip:hover{border-color:var(--ac);}
+.uav{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#000;}
+.av-manager{background:var(--ac);}
+.av-ops{background:var(--ac2);}
+.av-revenue{background:var(--ac3);}
+.uname{font-size:12px;font-weight:600;line-height:1.1;}
+.urole{font-size:9px;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;}
+.user-menu{position:absolute;top:calc(100% + 8px);right:0;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:6px;min-width:180px;display:none;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+.user-menu.open{display:block;}
+.umenu-item{padding:8px 12px;border-radius:5px;font-size:12px;cursor:pointer;color:var(--tx2);transition:all .15s;display:flex;align-items:center;gap:8px;}
+.umenu-item:hover{background:var(--sf2);color:var(--tx);}
+.umenu-item.danger{color:var(--rd);}
+.umenu-sep{border-top:1px solid var(--bd);margin:4px 0;}
+
+/* ══════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════ */
+.layout{display:flex;min-height:calc(100vh - var(--hh));}
+.sidenav{width:48px;background:var(--sf);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:3px;position:sticky;top:var(--hh);height:calc(100vh - var(--hh));flex-shrink:0;overflow:hidden;}
+.sn{width:34px;height:34px;border-radius:7px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--tx3);transition:all .15s;position:relative;}
+.sn:hover,.sn.active{background:var(--sf2);color:var(--ac);}
+.sn.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:16px;background:var(--ac);border-radius:0 2px 2px 0;}
+.sn-sep{width:26px;height:1px;background:var(--bd);margin:3px 0;}
+.main{flex:1;padding:14px 18px;overflow:auto;min-width:0;}
+.pg{display:none;animation:fadeIn .2s ease;}.pg.active{display:block;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+
+/* ══════════════════════════════════════
+   CARDS
+══════════════════════════════════════ */
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:14px;}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:10px 12px;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.oc::before{background:var(--ac)}.bc::before{background:var(--ac2)}.gc::before{background:var(--ac3)}.rc::before{background:var(--rd)}.pc::before{background:var(--pu)}
+.oc .cv{color:var(--ac)}.bc .cv{color:var(--ac2)}.gc .cv{color:var(--ac3)}.rc .cv{color:var(--rd)}.pc .cv{color:var(--pu)}
+.cl{font-size:10px;color:var(--tx2);margin-bottom:1px;}.cl2{font-size:9px;color:var(--tx3);margin-bottom:4px;}
+.cv{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:600;line-height:1;}
+.cs{font-size:9px;color:var(--tx3);margin-top:3px;font-family:'IBM Plex Mono',monospace;}
+
+/* ══════════════════════════════════════
+   UI COMPONENTS
+══════════════════════════════════════ */
+.fbar{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap;align-items:center;}
+.fsel{background:var(--sf);border:1px solid var(--bd);border-radius:4px;padding:6px 9px;color:var(--tx);font-size:12px;outline:none;cursor:pointer;font-family:inherit;transition:border-color .15s;}
+.fsel:focus{border-color:var(--ac2);}
+.sinput{background:var(--sf);border:1px solid var(--bd);border-radius:4px;padding:6px 9px;color:var(--tx);font-size:12px;outline:none;width:180px;font-family:inherit;}
+.sinput:focus{border-color:var(--ac2);}
+.sinput::placeholder{color:var(--tx3);}
+.btn{padding:6px 12px;border-radius:4px;border:none;cursor:pointer;font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:5px;font-family:inherit;transition:all .15s;white-space:nowrap;}
+.bp{background:var(--ac);color:#000;}.bp:hover{background:#e09420;}
+.bo{background:transparent;border:1px solid var(--bd);color:var(--tx2);}.bo:hover{border-color:var(--ac);color:var(--ac);}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.sec{font-size:10px;letter-spacing:1.5px;color:var(--tx2);margin-bottom:10px;display:flex;align-items:center;gap:8px;font-weight:700;text-transform:uppercase;}
+.sec::after{content:'';flex:1;height:1px;background:var(--bd);}
+.sec span{color:var(--tx3);font-size:9px;text-transform:none;letter-spacing:0;}
+
+/* TABLE */
+.twrap{background:var(--sf);border:1px solid var(--bd);border-radius:6px;overflow:auto;margin-bottom:14px;}
+table{width:100%;border-collapse:collapse;min-width:880px;}
+thead tr{background:var(--sf2);border-bottom:2px solid var(--bd);}
+th{padding:7px 9px;text-align:left;cursor:pointer;user-select:none;white-space:nowrap;}
+th .t1{display:block;font-size:10px;color:var(--tx);font-weight:600;}
+th .t2{display:block;font-size:9px;color:var(--tx3);margin-top:1px;}
+th:hover .t1{color:var(--ac);}
+th.sa .t1::after{content:' ▲';font-size:8px;color:var(--ac);}
+th.sd .t1::after{content:' ▼';font-size:8px;color:var(--ac);}
+tbody tr{border-bottom:1px solid var(--bd);transition:background .1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--sf2);}
+td{padding:7px 9px;font-size:12px;vertical-align:middle;white-space:nowrap;}
+.tbadge{background:var(--sf2);border:1px solid var(--bd);border-radius:3px;padding:1px 6px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ac);display:inline-block;}
+.sbadge{padding:2px 6px;border-radius:3px;font-size:10px;font-weight:700;display:inline-block;}
+.s-done{background:rgba(16,185,129,.15);color:var(--ac3);border:1px solid rgba(16,185,129,.3);}
+.s-transit{background:rgba(59,130,246,.15);color:var(--ac2);border:1px solid rgba(59,130,246,.3);}
+.s-pending{background:rgba(245,166,35,.15);color:var(--ac);border:1px solid rgba(245,166,35,.3);}
+.ftag{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ac2);background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);border-radius:3px;padding:1px 5px;display:inline-block;}
+.ttag{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ac3);background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:3px;padding:1px 5px;display:inline-block;}
+.ibtns{display:flex;gap:3px;}
+.ibtn{background:none;border:1px solid var(--bd);color:var(--tx2);width:23px;height:23px;border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .15s;}
+.ibtn:hover{border-color:var(--ac);color:var(--ac);}
+.ibtn.del:hover{border-color:var(--rd);color:var(--rd);}
+
+/* DASHBOARD CHARTS */
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.dash-card{background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:12px;}
+.dash-card.full{grid-column:1/-1;}
+.dt{font-size:10px;color:var(--tx2);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;}
+.br{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.bl{font-size:10px;color:var(--tx2);width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;}
+.bt{flex:1;background:var(--sf2);border-radius:3px;height:6px;}
+.bf{height:6px;border-radius:3px;transition:width .5s cubic-bezier(.4,0,.2,1);}
+.bv{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--tx2);width:86px;text-align:right;flex-shrink:0;}
+.rr{display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid var(--bd);}
+.rr:last-child{border-bottom:none;}
+.rno{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--tx3);width:14px;}
+.rtruck{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ac);flex:1;}
+.rval{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;}
+
+/* FLEET MASTER */
+.fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;}
+.fc{background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:11px 12px;display:flex;flex-direction:column;gap:7px;transition:border-color .15s;}
+.fc:hover{border-color:var(--ac);}
+.fct{display:flex;align-items:center;gap:9px;}
+.fca{width:32px;height:32px;border-radius:50%;background:var(--ac);color:#000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:9px;flex-shrink:0;text-align:center;line-height:1.2;}
+.fc-tm{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ac);font-weight:600;}
+.fc-tr{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--tx2);}
+.fc-ph{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ac2);}
+.fc-stats{display:flex;gap:5px;}
+.fcs{flex:1;text-align:center;background:var(--sf2);border-radius:4px;padding:4px;}
+.fcs-v{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;}
+.fcs-l{font-size:8px;color:var(--tx3);margin-top:1px;}
+
+/* SUMMARY CARDS */
+.dsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:10px;}
+.dcard{background:var(--sf);border:1px solid var(--bd);border-radius:6px;overflow:hidden;}
+.dchd{background:var(--sf2);padding:9px 12px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--bd);}
+.dcav{width:30px;height:30px;border-radius:50%;background:var(--ac);color:#000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:9px;flex-shrink:0;}
+.dcn{font-weight:600;font-size:12px;}.dcp{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ac2);}
+.dcb{padding:9px 12px;}
+.dcr{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bd);}
+.dcr:last-child{border-bottom:none;padding-top:7px;margin-top:2px;border-top:2px solid var(--bd);}
+.dck{font-size:11px;color:var(--tx2);}
+.dck .ks{display:block;font-size:9px;color:var(--tx3);}
+.dcv{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;}
+
+/* USER TABLE */
+.rtable{width:100%;border-collapse:collapse;}
+.rtable th,.rtable td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--bd);font-size:12px;}
+.rtable th{background:var(--sf2);font-size:10px;color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;}
+.rbadge{padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700;display:inline-block;}
+.r-manager{background:rgba(245,166,35,.15);color:var(--ac);border:1px solid rgba(245,166,35,.3);}
+.r-ops{background:rgba(59,130,246,.15);color:var(--ac2);border:1px solid rgba(59,130,246,.3);}
+.r-revenue{background:rgba(16,185,129,.15);color:var(--ac3);border:1px solid rgba(16,185,129,.3);}
+
+/* MODAL */
+.mov{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:400;opacity:0;pointer-events:none;transition:opacity .2s;}
+.mov.open{opacity:1;pointer-events:all;}
+.modal{background:var(--sf);border:1px solid var(--bd);border-radius:8px;width:570px;max-width:96vw;max-height:92vh;overflow-y:auto;transform:translateY(16px);transition:transform .2s;}
+.mov.open .modal{transform:translateY(0);}
+.mhd{padding:12px 16px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;}
+.mttl{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ac);letter-spacing:1px;}
+.mx{background:none;border:none;color:var(--tx2);cursor:pointer;font-size:20px;line-height:1;}
+.mx:hover{color:var(--tx);}
+.mbody{padding:14px 16px;}.mft{padding:11px 16px;border-top:1px solid var(--bd);display:flex;gap:7px;justify-content:flex-end;}
+.fgg{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.fg{display:flex;flex-direction:column;gap:4px;}.fg.full{grid-column:1/-1;}
+label{font-size:10px;letter-spacing:.7px;color:var(--tx2);font-family:'IBM Plex Mono',monospace;}
+label .ls{color:var(--tx3);font-size:9px;margin-left:2px;}
+input,select,textarea{background:var(--sf2);border:1px solid var(--bd);border-radius:4px;padding:7px 9px;color:var(--tx);font-family:'IBM Plex Sans Thai','PingFang SC',sans-serif;font-size:12px;outline:none;transition:border-color .15s;width:100%;}
+input:focus,select:focus,textarea:focus{border-color:var(--ac2);}
+select option{background:var(--sf2);}
+textarea{resize:vertical;min-height:44px;}
+.calc-box{background:var(--sf2);border:1px solid rgba(16,185,129,.3);border-radius:4px;padding:7px 9px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ac3);}
+.fi-box{background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.2);border-radius:5px;padding:9px 11px;margin-bottom:12px;font-size:11px;line-height:1.8;color:var(--tx2);}
+.fi-row{display:flex;justify-content:space-between;align-items:center;}
+.fi-key{color:var(--tx3);}.fi-val{font-family:'IBM Plex Mono',monospace;font-weight:600;}
+.fi-sep{border-top:1px solid rgba(16,185,129,.15);margin:4px 0;}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ac3);color:#000;padding:10px 18px;border-radius:6px;font-size:13px;font-weight:600;transform:translateY(60px);opacity:0;transition:all .3s;z-index:999;pointer-events:none;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.err{background:var(--rd);color:#fff;}
+
+/* MISC */
+.empty{text-align:center;padding:36px 20px;color:var(--tx3);}
+.empty .ei{font-size:28px;margin-bottom:7px;}
+.empty p{font-size:11px;line-height:1.7;}
+.loading{text-align:center;padding:30px;color:var(--tx3);font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:1px;}
+.role-only{display:none;}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr);}.dash-grid{grid-template-columns:1fr;}.fgg{grid-template-columns:1fr;}.fg.full{grid-column:1;}}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     CONFIG BANNER (first-time setup)
+══════════════════════════════════════ -->
+<div id="configBanner">
+  <div class="cfg-box">
+    <div class="cfg-logo">⬡ FLEET TRACKER</div>
+    <div class="cfg-sub">กรอก Supabase credentials เพื่อเริ่มใช้งาน</div>
+    <div class="cfg-step">
+      <strong>📋 วิธีหา URL และ Key</strong>
+      1. เข้า <code>supabase.com</code> → Project ของคุณ<br>
+      2. ไปที่ <code>Settings → API</code><br>
+      3. Copy <code>Project URL</code> และ <code>anon public key</code>
+    </div>
+    <div class="cfg-fg">
+      <label>Supabase Project URL</label>
+      <input type="text" id="cfgUrl" placeholder="https://xxxxxxxxxxxx.supabase.co">
+    </div>
+    <div class="cfg-fg">
+      <label>Supabase Anon Key</label>
+      <input type="text" id="cfgKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+    </div>
+    <button class="cfg-btn" onclick="saveConfig()">🚀 เริ่มใช้งาน</button>
+    <div class="cfg-err" id="cfgErr">URL หรือ Key ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง</div>
+    <div style="margin-top:12px;font-size:10px;color:#4a5568;text-align:center;font-family:'IBM Plex Mono',monospace">
+      ค่าจะถูกบันทึกไว้ในเครื่องนี้ ไม่ต้องกรอกใหม่ทุกครั้ง
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     LOGIN SCREEN
+══════════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">⬡ FLEET</div>
+    <div class="login-sub">TRUCK TRACKING SYSTEM</div>
+    <div class="login-err" id="loginErr"></div>
+    <div class="lf"><label>Email</label><input type="email" id="liEmail" placeholder="your@email.com" autocomplete="username"></div>
+    <div class="lf"><label>Password / รหัสผ่าน</label><input type="password" id="liPass" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">เข้าสู่ระบบ / 登录</button>
+    <div style="margin-top:16px"></div>
+    <div class="login-info">
+      <b>Default Accounts:</b><br>
+      <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bad7dbd4dbdddfc8fadcd6dfdfce94d6d5">[email&#160;protected]</a> — <b>manager123</b><br>
+      <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="96f9e6e5d6f0faf3f3e2b8faf9">[email&#160;protected]</a> &nbsp;&nbsp;&nbsp;— <b>ops12345</b><br>
+      <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b7c5d2c1d2d9c2d2f7d1dbd2d2c399dbd8">[email&#160;protected]</a> — <b>revenue123</b>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="app">
+<header>
+  <div class="logo">⬡ FLEET</div>
+  <span style="font-size:10px;color:var(--tx3);font-family:'IBM Plex Mono',monospace" id="hSub">TRACKING</span>
+  <div class="sep"></div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" onclick="setLang('th')">🇹🇭 ไทย</button>
+    <button class="lang-btn" onclick="setLang('zh')">🇨🇳 中文</button>
+  </div>
+  <div class="month-nav">
+    <button class="mn-btn" onclick="changeMonth(-1)">‹</button>
+    <div class="month-lbl" id="monthLbl">—</div>
+    <button class="mn-btn" onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="user-chip" onclick="toggleMenu()">
+    <div class="uav" id="uav">?</div>
+    <div><div class="uname" id="uname">—</div><div class="urole" id="urole">—</div></div>
+    <div class="user-menu" id="userMenu">
+      <div class="umenu-item" onclick="openPwModal()">🔑 เปลี่ยนรหัสผ่าน</div>
+      <div class="umenu-sep"></div>
+      <div class="umenu-item danger" onclick="doLogout()">🚪 ออกจากระบบ</div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidenav">
+    <button class="sn active" onclick="goPage('dashboard')" title="Dashboard">📊</button>
+    <button class="sn" onclick="goPage('trips')" title="Trip Log">📋</button>
+    <button class="sn" onclick="goPage('summary')" title="Summary">👤</button>
+    <div class="sn-sep"></div>
+    <button class="sn" onclick="goPage('fleet')" title="Fleet Master">🚛</button>
+    <button class="sn role-only manager-nav" onclick="goPage('users')" title="Users">⚙️</button>
+  </nav>
+
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div class="pg active" id="pg-dashboard">
+      <div class="cards">
+        <div class="card oc"><div class="cl">เที่ยวรวม</div><div class="cl2">本月行程</div><div class="cv" id="kTrips">—</div><div class="cs">trips / 趟</div></div>
+        <div class="card bc"><div class="cl">ค่าเถี่ยวรวม</div><div class="cl2">运费合计</div><div class="cv" id="kFee">—</div><div class="cs">LAK</div></div>
+        <div class="card gc"><div class="cl">เรทน้ำมันรวม</div><div class="cl2">标准油耗(升)</div><div class="cv" id="kRate">—</div><div class="cs">ลิตร</div></div>
+        <div class="card pc"><div class="cl">น้ำมันเติมรวม</div><div class="cl2">加油量合计</div><div class="cv" id="kFill">—</div><div class="cs">ลิตร</div></div>
+        <div class="card rc"><div class="cl">ยอดสุทธิ</div><div class="cl2">净结算</div><div class="cv" id="kNet">—</div><div class="cs">LAK</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="dash-card"><div class="dt">ค่าเถี่ยวรายรถ / 各车运费</div><div id="chartFee"><div class="loading">กำลังโหลด…</div></div></div>
+        <div class="dash-card"><div class="dt">น้ำมันคงเหลือล่าสุด / 各车剩余油量</div><div id="chartTank"><div class="loading">กำลังโหลด…</div></div></div>
+        <div class="dash-card full"><div class="dt">อันดับเที่ยว / 行程排名</div><div id="chartTrips"><div class="loading">กำลังโหลด…</div></div></div>
+      </div>
+    </div>
+
+    <!-- TRIPS -->
+    <div class="pg" id="pg-trips">
+      <div class="fbar">
+        <button class="btn bp ops-btn" id="bAdd" onclick="openTripModal()">+ เพิ่มเที่ยว</button>
+        <button class="btn bo" onclick="exportCSV()">⬇ CSV</button>
+        <select class="fsel" id="filterTruck" onchange="loadTrips()"><option value="">🚛 รถทั้งหมด</option></select>
+        <select class="fsel" id="filterStatus" onchange="loadTrips()">
+          <option value="">— สถานะ —</option>
+          <option value="pending">⏳ รอขนส่ง</option>
+          <option value="transit">🚚 กำลังส่ง</option>
+          <option value="done">✅ สำเร็จ</option>
+        </select>
+        <input class="sinput" id="searchQ" placeholder="ค้นหา…" oninput="renderTripTable()">
+      </div>
+      <div class="twrap">
+        <table>
+          <thead><tr>
+            <th onclick="sortBy('date')"><span class="t1">วันที่</span><span class="t2">日期</span></th>
+            <th onclick="sortBy('truck')"><span class="t1">ทะเบียน</span><span class="t2">车牌</span></th>
+            <th><span class="t1">หาง</span><span class="t2">挂车</span></th>
+            <th><span class="t1">รับตู้ที่</span><span class="t2">提箱地点</span></th>
+            <th><span class="t1">POL</span><span class="t2">ต้นทาง</span></th>
+            <th><span class="t1">POD</span><span class="t2">ปลายทาง</span></th>
+            <th><span class="t1">เรทน้ำมัน</span><span class="t2">标准(升)</span></th>
+            <th><span class="t1">เติมน้ำมัน</span><span class="t2">加油(升)</span></th>
+            <th><span class="t1">คงเหลือ</span><span class="t2">剩余(升)</span></th>
+            <th onclick="sortBy('trip_fee')"><span class="t1">ค่าเถี่ยว</span><span class="t2">运费(LAK)</span></th>
+            <th><span class="t1">สถานะ</span><span class="t2">状态</span></th>
+            <th><span class="t1">จัดการ</span><span class="t2">操作</span></th>
+          </tr></thead>
+          <tbody id="tripTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="pg" id="pg-summary">
+      <div class="fbar">
+        <select class="fsel" id="sumFilter" onchange="loadSummary()"><option value="">🚛 รถทั้งหมด</option></select>
+      </div>
+      <div class="sec">สรุปยอดรายรถ ณ สิ้นเดือน <span>月末车辆结算汇总</span></div>
+      <div class="dsg" id="dsGrid"><div class="loading">กำลังโหลด…</div></div>
+    </div>
+
+    <!-- FLEET MASTER -->
+    <div class="pg" id="pg-fleet">
+      <div class="sec">Fleet Master — ข้อมูลรถทั้งหมด <span>车队主档 (20 คัน/辆)</span></div>
+      <div class="fleet-grid" id="fleetGrid"></div>
+    </div>
+
+    <!-- USERS (manager only) -->
+    <div class="pg" id="pg-users">
+      <div class="fbar">
+        <button class="btn bp" onclick="openUserModal()">+ เพิ่ม User</button>
+      </div>
+      <div class="sec">จัดการผู้ใช้งาน <span>用户管理</span></div>
+      <div class="twrap">
+        <table class="rtable">
+          <thead><tr><th>#</th><th>ชื่อ</th><th>Email</th><th>Role / สิทธิ์</th><th>จัดการ</th></tr></thead>
+          <tbody id="userTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- TRIP MODAL -->
+<div class="mov" id="tripMov">
+  <div class="modal">
+    <div class="mhd"><div class="mttl" id="tripModalTitle">เพิ่มเที่ยวใหม่ / 新增行程</div><button class="mx" onclick="closeTripModal()">×</button></div>
+    <div class="mbody">
+      <div class="fi-box" id="fiBox" style="display:none">
+        <div class="fi-row"><span class="fi-key">น้ำมันจากเที่ยวก่อน / 上次剩余:</span><span class="fi-val" id="fiPrev" style="color:var(--ac)">—</span></div>
+        <div class="fi-sep"></div>
+        <div class="fi-row"><span class="fi-key">เรทน้ำมันงานนี้ / 本次标准:</span><span class="fi-val" id="fiRate" style="color:var(--rd)">−0</span></div>
+        <div class="fi-row"><span class="fi-key">เติมน้ำมัน / 实际加油:</span><span class="fi-val" id="fiFill" style="color:var(--ac2)">+0</span></div>
+        <div class="fi-sep"></div>
+        <div class="fi-row"><span class="fi-key">คงเหลือในถัง / 剩余:</span><span class="fi-val" id="fiRemain" style="color:var(--ac3)">—</span></div>
+      </div>
+      <div class="fgg">
+        <div class="fg"><label>วันที่รับตู้ <span class="ls">提箱日期</span></label><input type="date" id="fDate"></div>
+        <div class="fg"><label>ทะเบียนรถ <span class="ls">车牌/选择</span></label><select id="fTruck" onchange="onTruckChange()"><option value="">— เลือก —</option></select></div>
+        <div class="fg full"><label id="lTruckInfo" style="color:var(--ac2);min-height:14px"></label></div>
+        <div class="fg full"><label>สถานที่รับตู้ <span class="ls">提箱地点</span></label><input type="text" id="fPickup" placeholder="Boten Port / 磨憨口岸"></div>
+        <div class="fg"><label>POL <span class="ls">ต้นทาง</span></label><input type="text" id="fPOL" placeholder="Vientiane / 万象"></div>
+        <div class="fg"><label>POD <span class="ls">ปลายทาง</span></label><input type="text" id="fPOD" placeholder="Kunming / 昆明"></div>
+        <div class="fg"><label>⛽ เรทน้ำมัน (ลิตร/งาน) <span class="ls">标准油耗</span></label><input type="number" id="fFuelRate" placeholder="0" oninput="calcFuel()" min="0"></div>
+        <div class="fg"><label>🔋 เติมน้ำมัน (ลิตร) <span class="ls">实际加油量</span></label><input type="number" id="fFuelFill" placeholder="0" oninput="calcFuel()" min="0"></div>
+        <div class="fg full"><label style="color:var(--ac3)">🟢 น้ำมันคงเหลือในถัง (คำนวณอัตโนมัติ / 自动计算)</label><div class="calc-box" id="fRemainBox">—</div></div>
+        <div class="fg"><label>ค่าเถี่ยว (LAK) <span class="ls">运费</span></label><input type="number" id="fTripFee" placeholder="0"></div>
+        <div class="fg"><label>สถานะ <span class="ls">状态</span></label>
+          <select id="fStatus"><option value="pending">⏳ รอขนส่ง / 待运</option><option value="transit">🚚 กำลังขนส่ง / 运输中</option><option value="done">✅ สำเร็จ / 已完成</option></select>
+        </div>
+        <div class="fg full"><label>หมายเหตุ <span class="ls">备注</span></label><textarea id="fRemarks" placeholder="หมายเหตุ / 备注…"></textarea></div>
+      </div>
+    </div>
+    <div class="mft">
+      <button class="btn bo" onclick="closeTripModal()">ยกเลิก / 取消</button>
+      <button class="btn bp" onclick="saveTrip()" id="bSave">💾 บันทึก / 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- USER MODAL -->
+<div class="mov" id="userMov">
+  <div class="modal" style="width:420px">
+    <div class="mhd"><div class="mttl">เพิ่ม User ใหม่ / 新建用户</div><button class="mx" onclick="closeUserModal()">×</button></div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:11px">
+      <div class="fg"><label>ชื่อ / 姓名</label><input type="text" id="uName" placeholder="ชื่อ-นามสกุล"></div>
+      <div class="fg"><label>Email</label><input type="email" id="uEmail" placeholder="user@fleet.lo"></div>
+      <div class="fg"><label>รหัสผ่าน / 密码 (อย่างน้อย 8 ตัว)</label><input type="password" id="uPass" placeholder="••••••••"></div>
+      <div class="fg"><label>Role / สิทธิ์</label>
+        <select id="uRole">
+          <option value="manager">👑 Manager — เห็นทุกอย่าง + จัดการ User</option>
+          <option value="ops" selected>🔧 Ops Admin — เพิ่ม/แก้ไขเที่ยว</option>
+          <option value="revenue">📊 Revenue Admin — ดูข้อมูล + Export เท่านั้น</option>
+        </select>
+      </div>
+    </div>
+    <div class="mft">
+      <button class="btn bo" onclick="closeUserModal()">ยกเลิก</button>
+      <button class="btn bp" onclick="createUser()">➕ สร้าง User</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHANGE PASSWORD MODAL -->
+<div class="mov" id="pwMov">
+  <div class="modal" style="width:380px">
+    <div class="mhd"><div class="mttl">🔑 เปลี่ยนรหัสผ่าน</div><button class="mx" onclick="closePwModal()">×</button></div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:11px">
+      <div class="fg"><label>Email</label><input type="email" id="pwEmail" placeholder="your@email.com"></div>
+      <div class="fg"><label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label><input type="password" id="pwNew" placeholder="••••••••"></div>
+    </div>
+    <div class="mft">
+      <button class="btn bo" onclick="closePwModal()">ยกเลิก</button>
+      <button class="btn bp" onclick="doChangePassword()">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ══════════════════════════════════════
+// FLEET MASTER DATA
+// ══════════════════════════════════════
+const FLEET=[
+  {truck:'ບອ0213',trailer:'ບອ0175',phone:'+856 20 56 553 292'},
+  {truck:'ບອ0214',trailer:'ບອ0185',phone:'+856 20 56 392 350'},
+  {truck:'ບອ0215',trailer:'ບຫ5684',phone:'+856 20 78 371 727'},
+  {truck:'ບຄ2203',trailer:'ບອ0173',phone:'+856 20 77 696 462'},
+  {truck:'ບຄ2209',trailer:'ບຄ2225',phone:'+856 20 78 334 041'},
+  {truck:'ບຄ2210',trailer:'ບອ0183',phone:'+856 20 76 003 028'},
+  {truck:'ບຄ2228',trailer:'ບອ0177',phone:'+856 20 99 461 159'},
+  {truck:'ບຄ2230',trailer:'ບອ0187',phone:'+856 20 76 003 028'},
+  {truck:'ບຄ5621',trailer:'ບອ0173',phone:'+856 20 98 617 448'},
+  {truck:'ບຄ5622',trailer:'ບຄ2225',phone:'+856 20 96 353 495'},
+  {truck:'ບຄ5623',trailer:'ບອ0190',phone:'+856 20 95 192 949'},
+  {truck:'ບຄ5624',trailer:'ບຄ2231',phone:'+856 20 96 739 969'},
+  {truck:'ບຄ5625',trailer:'ບຫ5547',phone:'+856 20 98 654 107'},
+  {truck:'ບສ0017',trailer:'ບອ0190',phone:'+856 20 55 428 855'},
+  {truck:'ບສ0018',trailer:'ບອ0184',phone:'+856 20 99 851 551'},
+  {truck:'ບອ1672',trailer:'ບອ0189',phone:'+856 20 77 753 154'},
+  {truck:'ບກ1526',trailer:'ບກ1525',phone:'+856 20 56 517 451'},
+  {truck:'ບກ6770',trailer:'—',phone:'—'},
+  {truck:'ບຄ2208',trailer:'—',phone:'—'},
+  {truck:'ບຄ2207',trailer:'—',phone:'—'},
+];
+const FM={};FLEET.forEach(f=>FM[f.truck]=f);
+
+// ══════════════════════════════════════
+// SUPABASE CONFIG — hardcoded
+// ══════════════════════════════════════
+const SB_URL = 'https://yadzlmxejqbxydaglacu.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhZHpsbXhlanFieHlkYWdsYWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0Nzg5NDAsImV4cCI6MjA5MTA1NDk0MH0.5bAPPyaq5FYjMzsp599EFwapu8ur8SZoRVDaJhkPOcw';
+let sb = supabase.createClient(SB_URL, SB_KEY);
+function loadConfig(){ document.getElementById('configBanner').style.display='none'; checkSession(); return true; }
+function saveConfig(){ loadConfig(); }
+
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let currentUser=null,currentRole=null;
+let lang='th',curPage='dashboard',editId=null;
+let sortCol='date',sortDir='desc';
+let curMonth=new Date().getMonth(),curYear=new Date().getFullYear();
+let allTrips=[],lastRemainMap={};
+
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+const fmtL=n=>{const v=Number(n||0);return v%1===0?String(v):v.toFixed(1);};
+const $=id=>document.getElementById(id);
+const MTH_TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MTH_ZH=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+function showToast(msg,isErr=false){
+  const t=$('toast');
+  t.textContent=msg;
+  t.className='toast'+(isErr?' err':'');
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ══════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════
+async function checkSession(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(session){
+    await loadUserProfile(session.user);
+  } else {
+    showLogin();
+  }
+  sb.auth.onAuthStateChange(async(event,session)=>{
+    if(event==='SIGNED_IN'&&session) await loadUserProfile(session.user);
+    if(event==='SIGNED_OUT') showLogin();
+  });
+}
+
+async function loadUserProfile(user){
+  const{data}=await sb.from('users').select('*').eq('id',user.id).single();
+  currentUser={...user,...(data||{})};
+  currentRole=data?.role||'ops';
+  initApp();
+}
+
+function showLogin(){
+  $('app').style.display='none';
+  $('loginScreen').style.display='flex';
+}
+
+async function doLogin(){
+  const btn=$('loginBtn');
+  btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ…';
+  $('loginErr').style.display='none';
+  try{
+    const{error}=await sb.auth.signInWithPassword({
+      email:$('liEmail').value.trim(),
+      password:$('liPass').value
+    });
+    if(error)throw error;
+  }catch(e){
+    $('loginErr').textContent=e.message==='Invalid login credentials'
+      ?'Email หรือรหัสผ่านไม่ถูกต้อง':e.message;
+    $('loginErr').style.display='block';
+  }finally{
+    btn.disabled=false;btn.textContent='เข้าสู่ระบบ / 登录';
+  }
+}
+$('liPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+$('liEmail').addEventListener('keydown',e=>{if(e.key==='Enter')$('liPass').focus();});
+
+async function doLogout(){
+  await sb.auth.signOut();
+}
+
+function initApp(){
+  $('loginScreen').style.display='none';
+  $('app').style.display='block';
+  // user chip
+  const av=$('uav');
+  av.textContent=(currentUser.name||currentUser.email||'?').slice(0,2).toUpperCase();
+  av.className='uav av-'+currentRole;
+  $('uname').textContent=currentUser.name||currentUser.email;
+  $('urole').textContent=currentRole.toUpperCase();
+  // role-based visibility
+  if(currentRole==='manager'){
+    document.querySelectorAll('.role-only').forEach(el=>el.style.display='flex');
+  }
+  if(currentRole==='revenue'){
+    document.querySelectorAll('.ops-btn').forEach(el=>el.style.display='none');
+  }
+  populateDropdowns();
+  updateMonthLabel();
+  goPage('dashboard');
+}
+
+// ══════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════
+function goPage(p){
+  if(p==='users'&&currentRole!=='manager')return;
+  curPage=p;
+  document.querySelectorAll('.pg').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.sn').forEach(b=>b.classList.remove('active'));
+  $(('pg-'+p))?.classList.add('active');
+  const navMap={dashboard:0,trips:1,summary:2,fleet:4,users:5};
+  document.querySelectorAll('.sn')[navMap[p]]?.classList.add('active');
+  if(p==='dashboard')loadDashboard();
+  else if(p==='trips')loadTrips();
+  else if(p==='summary')loadSummary();
+  else if(p==='fleet')renderFleet();
+  else if(p==='users')loadUsers();
+}
+
+// ══════════════════════════════════════
+// MONTH
+// ══════════════════════════════════════
+function updateMonthLabel(){
+  $('monthLbl').textContent=lang==='th'
+    ?`${MTH_TH[curMonth]} ${curYear+543}`
+    :`${curYear}年${MTH_ZH[curMonth]}`;
+}
+function changeMonth(d){
+  curMonth+=d;
+  if(curMonth<0){curMonth=11;curYear--;}
+  if(curMonth>11){curMonth=0;curYear++;}
+  updateMonthLabel();
+  if(curPage==='dashboard')loadDashboard();
+  else if(curPage==='trips')loadTrips();
+  else if(curPage==='summary')loadSummary();
+}
+function setLang(l){
+  lang=l;
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.lang-btn[onclick="setLang('${l}')"]`).classList.add('active');
+  updateMonthLabel();
+  if(curPage==='dashboard')loadDashboard();
+  else if(curPage==='trips')renderTripTable();
+  else if(curPage==='summary')renderSummaryCards();
+}
+
+// ══════════════════════════════════════
+// DROPDOWNS
+// ══════════════════════════════════════
+function populateDropdowns(){
+  ['filterTruck','sumFilter','fTruck'].forEach(id=>{
+    const el=$(id);if(!el)return;
+    const isForm=id==='fTruck';
+    el.innerHTML=isForm
+      ?'<option value="">— เลือกรถ / 选择车辆 —</option>'
+      :`<option value="">🚛 ${lang==='th'?'รถทั้งหมด':'全部车辆'}</option>`;
+    FLEET.forEach(f=>{
+      const o=document.createElement('option');
+      o.value=f.truck;
+      o.textContent=isForm?`${f.truck}  /  ${f.trailer}`:f.truck;
+      el.appendChild(o);
+    });
+  });
+}
+
+// ══════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════
+async function loadDashboard(){
+  const y=curYear,m=curMonth+1;
+  const start=`${y}-${String(m).padStart(2,'0')}-01`;
+  const nextM=m===12?1:m+1;
+  const nextY=m===12?y+1:y;
+  const end=`${nextY}-${String(nextM).padStart(2,'0')}-01`;
+  const{data:trips,error}=await sb.from('trips')
+    .select('*').gte('date',start).lt('date',end);
+  if(error){showToast('โหลด dashboard ไม่ได้: '+error.message,true);console.error(error);return;}
+  if(!trips){showToast('ไม่มีข้อมูล',true);return;}
+
+  const totFee=trips.reduce((s,t)=>s+(+(t.trip_fee||0)),0);
+  const totRate=trips.reduce((s,t)=>s+(+(t.fuel_rate||0)),0);
+  const totFill=trips.reduce((s,t)=>s+(+(t.fuel_fill||0)),0);
+  const totNet=totFee-totFill;
+  $('kTrips').textContent=trips.length;
+  $('kFee').textContent=fmt(totFee);
+  $('kRate').textContent=fmtL(totRate);
+  $('kFill').textContent=fmtL(totFill);
+  $('kNet').textContent=fmt(totNet);
+
+  // per-truck
+  const byt={};
+  trips.forEach(t=>{
+    if(!byt[t.truck])byt[t.truck]={truck:t.truck,trips:0,fee:0};
+    byt[t.truck].trips++;byt[t.truck].fee+=+(t.trip_fee||0);
+  });
+  const active=Object.values(byt).sort((a,b)=>b.fee-a.fee);
+
+  const maxFee=Math.max(...active.map(x=>x.fee),1);
+  $('chartFee').innerHTML=active.length===0
+    ?`<div class="empty"><div class="ei">📊</div><p>ยังไม่มีข้อมูล</p></div>`
+    :active.map(x=>`<div class="br"><div class="bl">${x.truck}</div><div class="bt"><div class="bf" style="width:${(x.fee/maxFee*100).toFixed(1)}%;background:var(--ac2)"></div></div><div class="bv">${fmt(x.fee)}</div></div>`).join('');
+
+  // last remain per truck
+  const{data:allT}=await sb.from('trips').select('truck,fuel_remain,date,id').order('date',{ascending:false}).order('id',{ascending:false});
+  lastRemainMap={};
+  if(allT){
+    allT.forEach(t=>{
+      if(!lastRemainMap[t.truck])lastRemainMap[t.truck]=+(t.fuel_remain||0);
+    });
+  }
+  const lrArr=Object.entries(lastRemainMap).map(([k,v])=>({truck:k,remain:v})).sort((a,b)=>b.remain-a.remain);
+  const maxR=Math.max(...lrArr.map(x=>x.remain),1);
+  $('chartTank').innerHTML=lrArr.length===0
+    ?`<div class="empty"><div class="ei">⛽</div><p>ยังไม่มีข้อมูล</p></div>`
+    :lrArr.slice(0,12).map(x=>`<div class="br"><div class="bl">${x.truck}</div><div class="bt"><div class="bf" style="width:${(x.remain/maxR*100).toFixed(1)}%;background:var(--ac3)"></div></div><div class="bv">${fmtL(x.remain)} ล.</div></div>`).join('');
+
+  const ranked=[...active].sort((a,b)=>b.trips-a.trips).slice(0,10);
+  $('chartTrips').innerHTML=ranked.length===0
+    ?`<div class="empty"><div class="ei">🚛</div><p>ยังไม่มีข้อมูล</p></div>`
+    :ranked.map((x,i)=>`<div class="rr"><div class="rno">${i+1}</div><div class="rtruck">${x.truck}</div><div style="flex:1;background:var(--sf2);border-radius:3px;height:5px;margin:0 8px"><div style="width:${(x.trips/ranked[0].trips*100).toFixed(0)}%;height:5px;border-radius:3px;background:var(--ac)"></div></div><div class="rval" style="color:var(--ac)">${x.trips} ${lang==='th'?'เที่ยว':'趟'}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════
+// TRIPS
+// ══════════════════════════════════════
+async function loadTrips(){
+  const y=curYear,m=curMonth+1;
+  const start=`${y}-${String(m).padStart(2,'0')}-01`;
+  const nextM=m===12?1:m+1;
+  const nextY=m===12?y+1:y;
+  const end=`${nextY}-${String(nextM).padStart(2,'0')}-01`;
+  $('tripTbody').innerHTML=`<tr><td colspan="12"><div class="loading">กำลังโหลด…</div></td></tr>`;
+  let q=sb.from('trips').select('*').gte('date',start).lt('date',end).order('date',{ascending:false}).order('id',{ascending:false});
+  const tf=$('filterTruck')?.value;
+  const sf=$('filterStatus')?.value;
+  if(tf)q=q.eq('truck',tf);
+  if(sf)q=q.eq('status',sf);
+  const{data,error}=await q;
+  if(error){showToast('โหลดข้อมูลไม่ได้',true);return;}
+  allTrips=data||[];
+  renderTripTable();
+}
+
+function renderTripTable(){
+  const q=($('searchQ')?.value||'').toLowerCase();
+  let data=[...allTrips];
+  if(q)data=data.filter(t=>[t.truck,t.pol,t.pod,t.pickup,t.trailer].some(f=>(f||'').toLowerCase().includes(q)));
+  data.sort((a,b)=>{
+    let va=a[sortCol]||'',vb=b[sortCol]||'';
+    if(!isNaN(va)&&!isNaN(vb)){va=+va;vb=+vb;}
+    return sortDir==='asc'?(va<vb?-1:va>vb?1:0):(va>vb?-1:va<vb?1:0);
+  });
+  const tbody=$('tripTbody');
+  if(!data.length){
+    tbody.innerHTML=`<tr><td colspan="12"><div class="empty"><div class="ei">🚛</div><p>${lang==='th'?'ยังไม่มีเที่ยวในเดือนนี้<br>กด "+ เพิ่มเที่ยว" เพื่อเริ่ม':'本月暂无行程'}</p></div></td></tr>`;
+    return;
+  }
+  const sm={
+    done:`<span class="sbadge s-done">${lang==='th'?'สำเร็จ':'完成'}</span>`,
+    transit:`<span class="sbadge s-transit">${lang==='th'?'กำลังส่ง':'运输中'}</span>`,
+    pending:`<span class="sbadge s-pending">${lang==='th'?'รอขนส่ง':'待运'}</span>`,
+  };
+  const canEdit=currentRole==='manager'||currentRole==='ops';
+  tbody.innerHTML=data.map(t=>`<tr>
+    <td class="mono">${t.date||'—'}</td>
+    <td><span class="tbadge">${t.truck||'—'}</span></td>
+    <td style="font-size:10px;color:var(--tx3)">${t.trailer||'—'}</td>
+    <td style="max-width:110px;white-space:normal;font-size:10px;color:var(--tx2);line-height:1.4">${t.pickup||'—'}</td>
+    <td style="font-size:11px">${t.pol||'—'}</td>
+    <td style="font-size:11px">${t.pod||'—'}</td>
+    <td><span class="ftag">−${fmtL(t.fuel_rate||0)} ล.</span></td>
+    <td><span class="ftag" style="color:var(--pu);border-color:rgba(168,85,247,.3);background:rgba(168,85,247,.08)">+${fmtL(t.fuel_fill||0)} ล.</span></td>
+    <td><span class="ttag">${fmtL(t.fuel_remain||0)} ล.</span></td>
+    <td style="color:var(--ac3);font-family:'IBM Plex Mono',monospace">${fmt(t.trip_fee)}</td>
+    <td>${sm[t.status]||'—'}</td>
+    <td><div class="ibtns">
+      ${canEdit?`<button class="ibtn" onclick="openTripModal('${t.id}')">✏️</button>`:''}
+      ${currentRole==='manager'?`<button class="ibtn del" onclick="deleteTrip('${t.id}')">🗑</button>`:''}
+    </div></td>
+  </tr>`).join('');
+}
+
+function sortBy(col){
+  if(sortCol===col)sortDir=sortDir==='asc'?'desc':'asc';
+  else{sortCol=col;sortDir='asc';}
+  renderTripTable();
+  document.querySelectorAll('th').forEach(th=>{
+    th.classList.remove('sa','sd');
+    if(th.getAttribute('onclick')===`sortBy('${col}')`)th.classList.add(sortDir==='asc'?'sa':'sd');
+  });
+}
+
+// ══════════════════════════════════════
+// SUMMARY
+// ══════════════════════════════════════
+async function loadSummary(){
+  const y=curYear,m=curMonth+1;
+  const start=`${y}-${String(m).padStart(2,'0')}-01`;
+  const nextM=m===12?1:m+1;
+  const nextY=m===12?y+1:y;
+  const end=`${nextY}-${String(nextM).padStart(2,'0')}-01`;
+  const tf=$('sumFilter')?.value||'';
+  $('dsGrid').innerHTML=`<div class="loading">กำลังโหลด…</div>`;
+  let q=sb.from('trips').select('*').gte('date',start).lt('date',end).order('date',{ascending:false});
+  if(tf)q=q.eq('truck',tf);
+  const{data:trips}=await q;
+  if(!trips){$('dsGrid').innerHTML='<div class="empty"><p>เกิดข้อผิดพลาด</p></div>';return;}
+  const map={};
+  trips.forEach(t=>{
+    const k=t.truck||'—';
+    if(!map[k])map[k]={truck:k,trailer:t.trailer||'—',phone:t.phone||'—',trips:0,fee:0,fill:0,rate:0,routes:new Set(),lastRemain:null};
+    map[k].trips++;
+    map[k].fee+=+(t.trip_fee||0);
+    map[k].fill+=+(t.fuel_fill||0);
+    map[k].rate+=+(t.fuel_rate||0);
+    map[k].lastRemain=+(t.fuel_remain||0);
+    if(t.pol&&t.pod)map[k].routes.add(`${t.pol}→${t.pod}`);
+  });
+  renderSummaryCards(Object.values(map));
+}
+
+function renderSummaryCards(drivers){
+  const grid=$('dsGrid');
+  if(!drivers||!drivers.length){
+    grid.innerHTML=`<div style="grid-column:1/-1"><div class="empty"><div class="ei">📊</div><p>${lang==='th'?'ยังไม่มีข้อมูลในเดือนนี้':'本月暂无数据'}</p></div></div>`;
+    return;
+  }
+  grid.innerHTML=drivers.map(d=>{
+    const net=d.fee-d.fill;
+    const routes=[...d.routes].join(', ')||'—';
+    return`<div class="dcard">
+      <div class="dchd">
+        <div class="dcav">${d.truck.slice(0,4)}</div>
+        <div><div class="dcn">${d.truck}</div><div class="dcp">📞 ${d.phone}</div></div>
+      </div>
+      <div class="dcb">
+        <div class="dcr"><span class="dck">${lang==='th'?'จำนวนเที่ยว':'行程次数'}</span><span class="dcv" style="color:var(--ac)">${d.trips} ${lang==='th'?'เที่ยว':'趟'}</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'หางรถ':'挂车'}</span><span class="dcv" style="color:var(--tx2);font-size:11px">${d.trailer}</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'เส้นทาง':'路线'}</span><span class="dcv" style="color:var(--ac2);font-size:10px;max-width:155px;white-space:normal;text-align:right;line-height:1.4">${routes}</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'เรทน้ำมันรวม':'标准油耗合计'}<span class="ks">升</span></span><span class="dcv" style="color:var(--tx2)">${fmtL(d.rate)} ล.</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'น้ำมันเติมรวม':'加油量合计'}<span class="ks">升</span></span><span class="dcv" style="color:var(--pu)">${fmtL(d.fill)} ล.</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'คงเหลือล่าสุด':'最新剩余'}<span class="ks">升</span></span><span class="dcv" style="color:var(--ac3)">${fmtL(d.lastRemain)} ล.</span></div>
+        <div class="dcr"><span class="dck">${lang==='th'?'ค่าเถี่ยวรวม':'运费合计'}</span><span class="dcv" style="color:var(--ac3)">${fmt(d.fee)}</span></div>
+        <div class="dcr"><span class="dck" style="font-weight:700;color:var(--tx)">${lang==='th'?'ยอดสุทธิ':'净结算'}</span><span class="dcv" style="color:${net>=0?'var(--ac3)':'var(--rd)'};font-size:15px">${fmt(net)}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// FLEET MASTER
+// ══════════════════════════════════════
+function renderFleet(){
+  $('fleetGrid').innerHTML=FLEET.map(f=>{
+    const lr=lastRemainMap[f.truck];
+    return`<div class="fc">
+      <div class="fct">
+        <div class="fca">${f.truck.slice(0,4)}</div>
+        <div><div class="fc-tm">${f.truck}</div><div class="fc-tr">↳ ${f.trailer}</div></div>
+      </div>
+      ${f.phone!=='—'?`<div class="fc-ph">📞 ${f.phone}</div>`:''}
+      <div class="fc-stats">
+        <div class="fcs"><div class="fcs-v" style="color:var(--ac3)">${lr!==undefined?fmtL(lr):'—'}</div><div class="fcs-l">${lang==='th'?'คงเหลือ(ล)':'剩余(升)'}</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// TRIP MODAL
+// ══════════════════════════════════════
+function openTripModal(id=null){
+  if(currentRole==='revenue'){showToast('ไม่มีสิทธิ์เพิ่ม/แก้ไข',true);return;}
+  editId=id;
+  let t={};
+  if(id){t=allTrips.find(x=>x.id==id)||{};}
+  $('tripModalTitle').textContent=id
+    ?(lang==='th'?'แก้ไขเที่ยว / 编辑行程':'编辑行程 / แก้ไขเที่ยว')
+    :(lang==='th'?'เพิ่มเที่ยวใหม่ / 新增行程':'新增行程 / เพิ่มเที่ยวใหม่');
+  $('fDate').value=t.date||new Date().toISOString().slice(0,10);
+  $('fTruck').value=t.truck||'';
+  $('fPickup').value=t.pickup||'';
+  $('fPOL').value=t.pol||'';
+  $('fPOD').value=t.pod||'';
+  $('fFuelRate').value=t.fuel_rate||'';
+  $('fFuelFill').value=t.fuel_fill||'';
+  $('fTripFee').value=t.trip_fee||'';
+  $('fStatus').value=t.status||'pending';
+  $('fRemarks').value=t.remarks||'';
+  onTruckChange();
+  $('tripMov').classList.add('open');
+}
+function closeTripModal(){$('tripMov').classList.remove('open');editId=null;}
+
+async function onTruckChange(){
+  const tid=$('fTruck').value;
+  const info=$('lTruckInfo');
+  const fiBox=$('fiBox');
+  if(!tid){fiBox.style.display='none';info.textContent='';$('fRemainBox').textContent='—';return;}
+  const f=FM[tid];
+  if(f)info.textContent=`↳ หาง: ${f.trailer}  📞 ${f.phone}`;
+  // get last remain
+  const{data}=await sb.from('trips')
+    .select('fuel_remain,date,id')
+    .eq('truck',tid)
+    .neq('id',editId||0)
+    .order('date',{ascending:false})
+    .order('id',{ascending:false})
+    .limit(1);
+  const lr=data&&data.length>0?+(data[0].fuel_remain):null;
+  fiBox.style.display='block';
+  $('fiPrev').textContent=lr!==null?`${fmtL(lr)} ล.`:(lang==='th'?'(เที่ยวแรก)':'(首次行程)');
+  fiBox.dataset.prev=lr!==null?lr:0;
+  calcFuel();
+}
+
+function calcFuel(){
+  const rate=+(document.getElementById('fFuelRate').value||0);
+  const fill=+(document.getElementById('fFuelFill').value||0);
+  const prev=+($('fiBox').dataset.prev||0);
+  const remain=prev-rate+fill;
+  $('fiRate').textContent=`−${fmtL(rate)} ล.`;
+  $('fiFill').textContent=`+${fmtL(fill)} ล.`;
+  $('fiRemain').textContent=`${fmtL(remain)} ล.`;
+  const box=$('fRemainBox');
+  const tid=$('fTruck').value;
+  box.textContent=tid?`${fmtL(remain)} ล.  =  ${fmtL(prev)} − ${fmtL(rate)} + ${fmtL(fill)}`:'— (กรุณาเลือกรถ)';
+  box.style.color=remain<0?'var(--rd)':'var(--ac3)';
+  box.style.borderColor=remain<0?'rgba(239,68,68,.4)':'rgba(16,185,129,.3)';
+}
+
+async function saveTrip(){
+  const tid=$('fTruck').value;
+  if(!tid){showToast('กรุณาเลือกทะเบียนรถ',true);return;}
+  const f=FM[tid]||{};
+  const rate=+(document.getElementById('fFuelRate').value||0);
+  const fill=+(document.getElementById('fFuelFill').value||0);
+  const prev=+($('fiBox').dataset.prev||0);
+  const remain=prev-rate+fill;
+  const bSave=$('bSave');
+  bSave.disabled=true;bSave.textContent='กำลังบันทึก…';
+  const payload={
+    date:$('fDate').value,
+    truck:tid,trailer:f.trailer||'—',phone:f.phone||'—',
+    pickup:$('fPickup').value.trim(),
+    pol:$('fPOL').value.trim(),
+    pod:$('fPOD').value.trim(),
+    fuel_rate:rate,fuel_fill:fill,fuel_remain:remain,
+    trip_fee:+($('fTripFee').value||0),
+    status:$('fStatus').value,
+    remarks:$('fRemarks').value.trim(),
+  };
+  let error;
+  if(editId){
+    ({error}=await sb.from('trips').update(payload).eq('id',editId));
+  }else{
+    ({error}=await sb.from('trips').insert(payload));
+  }
+  bSave.disabled=false;bSave.textContent='💾 บันทึก / 保存';
+  if(error){showToast('บันทึกไม่สำเร็จ: '+error.message,true);return;}
+  showToast(editId?'แก้ไขสำเร็จ ✓':'เพิ่มเที่ยวสำเร็จ ✓');
+  closeTripModal();
+  loadTrips();
+  if(curPage==='dashboard')loadDashboard();
+}
+
+async function deleteTrip(id){
+  if(!confirm('ยืนยันการลบ?\n确认删除？'))return;
+  const{error}=await sb.from('trips').delete().eq('id',id);
+  if(error){showToast('ลบไม่สำเร็จ',true);return;}
+  showToast('ลบสำเร็จ');
+  loadTrips();
+}
+
+// ══════════════════════════════════════
+// EXPORT CSV
+// ══════════════════════════════════════
+function exportCSV(){
+  const hd=lang==='th'
+    ?['วันที่','ทะเบียน','หาง','โทร','รับตู้ที่','POL','POD','เรทน้ำมัน(ล)','เติมน้ำมัน(ล)','คงเหลือ(ล)','ค่าเถี่ยว(LAK)','สถานะ','หมายเหตุ']
+    :['日期','车牌','挂车','电话','提箱','POL','POD','标准油耗(升)','加油(升)','剩余(升)','运费(LAK)','状态','备注'];
+  const rows=[hd,...allTrips.map(t=>[t.date,t.truck,t.trailer,t.phone,t.pickup,t.pol,t.pod,t.fuel_rate,t.fuel_fill,t.fuel_remain,t.trip_fee,t.status,t.remarks])];
+  const csv=rows.map(r=>r.map(c=>`"${c??''}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`fleet_${curYear}_${String(curMonth+1).padStart(2,'0')}.csv`;
+  a.click();
+  showToast('Export CSV สำเร็จ ✓');
+}
+
+// ══════════════════════════════════════
+// USER MANAGEMENT
+// ══════════════════════════════════════
+async function loadUsers(){
+  const{data,error}=await sb.from('users').select('*').order('created_at');
+  if(error){showToast('โหลด users ไม่ได้',true);return;}
+  const rLbl={manager:`<span class="rbadge r-manager">Manager</span>`,ops:`<span class="rbadge r-ops">Ops</span>`,revenue:`<span class="rbadge r-revenue">Revenue</span>`};
+  $('userTbody').innerHTML=(data||[]).map((u,i)=>`<tr>
+    <td class="mono" style="color:var(--tx3)">${i+1}</td>
+    <td>${u.name||'—'}</td>
+    <td class="mono" style="font-size:11px;color:var(--tx2)">${u.email}</td>
+    <td>${rLbl[u.role]||u.role}</td>
+    <td><div class="ibtns"><button class="ibtn del" onclick="deleteUser('${u.id}','${u.email}')">🗑</button></div></td>
+  </tr>`).join('');
+}
+
+function openUserModal(){$('userMov').classList.add('open');}
+function closeUserModal(){$('userMov').classList.remove('open');}
+
+async function createUser(){
+  const name=$('uName').value.trim();
+  const email=$('uEmail').value.trim();
+  const pass=$('uPass').value;
+  const role=$('uRole').value;
+  if(!name||!email||pass.length<8){showToast('กรุณากรอกข้อมูลให้ครบ และ password ≥ 8 ตัว',true);return;}
+  // Create auth user via Supabase Admin (using service role not available client-side)
+  // Instead we use signUp + insert to users table
+  const{data,error}=await sb.auth.signUp({email,password:pass,options:{data:{name,role}}});
+  if(error){showToast(error.message,true);return;}
+  if(data.user){
+    await sb.from('users').upsert({id:data.user.id,email,name,role});
+  }
+  showToast('สร้าง User สำเร็จ ✓ (ตรวจสอบ email สำหรับ confirmation)');
+  closeUserModal();
+  loadUsers();
+}
+
+async function deleteUser(id,email){
+  if(!confirm(`ลบ user ${email}?\n确认删除？`))return;
+  await sb.from('users').delete().eq('id',id);
+  showToast('ลบ user สำเร็จ');
+  loadUsers();
+}
+
+// ══════════════════════════════════════
+// CHANGE PASSWORD
+// ══════════════════════════════════════
+function openPwModal(){closeMenu();$('pwMov').classList.add('open');}
+function closePwModal(){$('pwMov').classList.remove('open');}
+async function doChangePassword(){
+  const email=$('pwEmail').value.trim();
+  const newPass=$('pwNew').value;
+  if(!email){showToast('กรุณากรอก email',true);return;}
+  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.href});
+  if(error){showToast(error.message,true);return;}
+  showToast('ส่ง reset link ไปยัง email แล้ว ✓');
+  closePwModal();
+}
+
+// ══════════════════════════════════════
+// USER MENU
+// ══════════════════════════════════════
+function toggleMenu(){$('userMenu').classList.toggle('open');}
+function closeMenu(){$('userMenu').classList.remove('open');}
+document.addEventListener('click',e=>{if(!e.target.closest('.user-chip'))closeMenu();});
+
+// ══════════════════════════════════════
+// MODAL CLOSE ON BACKDROP
+// ══════════════════════════════
